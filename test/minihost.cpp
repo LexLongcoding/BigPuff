@@ -1,6 +1,7 @@
 // Tiny Windows VST3 host: loads the plugin, sends audio through it, opens its editor.
 #include <windows.h>
 #include <cstdio>
+#include <cstdlib>
 #include <cmath>
 #include <vector>
 #include "travesty/component.h"
@@ -16,7 +17,8 @@ static v3_result V3_API hn(void*,v3_str_128 n){ const char*t="minihost"; int i=0
 static v3_result V3_API ci(void*,v3_tuid,v3_tuid,void**o){ *o=nullptr; return V3_NOT_IMPLEMENTED; }
 struct App{ v3_funknown u; v3_host_application a; } app;
 static App*appv=&app; static void**happ=(void**)&appv;
-int main(){ setvbuf(stdout,0,_IONBF,0);
+// usage: minihost.exe [scale] [width height]   scale mimics Windows display scaling, width/height a later host resize
+int main(int argc,char**argv){ for(int i=0;i<argc;i++) printf("arg %d [%s]\n",i,argv[i]); const float sc=argc>1?atof(argv[1]):1; setvbuf(stdout,0,_IONBF,0);
  app.u.query_interface=qi;app.u.ref=one;app.u.unref=one;app.a.get_name=hn;app.a.create_instance=ci;
  HMODULE m=LoadLibraryA("C:\\bp\\BigPuff.vst3\\Contents\\x86_64-win\\BigPuff.vst3"); printf("dll %p\n",m); if(!m) return 1;
  if(auto*f=(bool(*)())GetProcAddress(m,"InitDll")) f();
@@ -33,8 +35,11 @@ int main(){ setvbuf(stdout,0,_IONBF,0);
  std::vector<float> l(512),r(512),a(512),b(512); double e=0,ei=0; for(int k=0;k<100;k++){ for(int i=0;i<512;i++) l[i]=r[i]=.1f*sin(2*M_PI*110*(k*512+i)/48000.); float*in[2]={l.data(),r.data()},*ou[2]={a.data(),b.data()}; v3_audio_bus_buffers ib{},ob{}; ib.num_channels=ob.num_channels=2; ib.channel_buffers_32=in; ob.channel_buffers_32=ou; v3_process_data d{}; d.process_mode=V3_REALTIME; d.symbolic_sample_size=V3_SAMPLE_32; d.nframes=512; d.num_input_buses=d.num_output_buses=1; d.inputs=&ib; d.outputs=&ob; A->process(proc,&d); if(k>50) for(int i=0;i<512;i++){ e+=a[i]*a[i]; ei+=l[i]*l[i]; } }
  printf("audio in rms %.4f out rms %.4f\n",sqrt(ei/49/512),sqrt(e/49/512));
  auto*C=(v3_edit_controller*)((v3_plugin_base*)((v3_funknown*)*ctl+1)+1); void**view=(void**)C->create_view(ctl,"editor"); printf("view %p\n",view); if(!view) return 3;
- WNDCLASSA wc{}; wc.lpfnWndProc=DefWindowProcA; wc.hInstance=GetModuleHandle(0); wc.lpszClassName="mh"; RegisterClassA(&wc); RECT q{0,0,960,720}; AdjustWindowRect(&q,WS_OVERLAPPEDWINDOW,0);
+ { void**cs=nullptr; ((v3_funknown*)*view)->query_interface(view,v3_plugin_view_content_scale_iid,(void**)&cs); if(cs) ((v3_plugin_view_content_scale*)((v3_funknown*)*cs+1))->set_content_scale_factor(cs,sc); }
+ v3_view_rect vr{}; auto*V=(v3_plugin_view*)((v3_funknown*)*view+1); V->get_size(view,&vr);
+ WNDCLASSA wc{}; wc.hbrBackground=(HBRUSH)GetStockObject(GRAY_BRUSH); wc.lpfnWndProc=DefWindowProcA; wc.hInstance=GetModuleHandle(0); wc.lpszClassName="mh"; RegisterClassA(&wc); RECT q{0,0,vr.right,vr.bottom}; AdjustWindowRect(&q,WS_OVERLAPPEDWINDOW,0);
  HWND w=CreateWindowA("mh","Mini VST3 host",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN|WS_VISIBLE,20,20,q.right-q.left,q.bottom-q.top,0,0,wc.hInstance,0);
- auto*V=(v3_plugin_view*)((v3_funknown*)*view+1); v3_view_rect vr{}; V->get_size(view,&vr); printf("size %dx%d\n",(int)(vr.right-vr.left),(int)(vr.bottom-vr.top)); printf("attached %d\n",(int)V->attached(view,w,"HWND"));
+ printf("size %dx%d\n",(int)(vr.right-vr.left),(int)(vr.bottom-vr.top)); printf("attached %d\n",(int)V->attached(view,w,"HWND"));
+ if(argc>3){ v3_view_rect n{0,0,atoi(argv[2]),atoi(argv[3])}; V->check_size_constraint(view,&n); printf("resize to %dx%d\n",(int)n.right,(int)n.bottom); RECT z{0,0,n.right,n.bottom}; AdjustWindowRect(&z,WS_OVERLAPPEDWINDOW,0); SetWindowPos(w,0,0,0,z.right-z.left,z.bottom-z.top,SWP_NOMOVE|SWP_NOZORDER); V->on_size(view,&n); }
  DWORD t=GetTickCount(); int n=0; while(GetTickCount()-t<12000){ MSG x; while(PeekMessage(&x,0,0,0,PM_REMOVE)){ TranslateMessage(&x); DispatchMessage(&x); n++; if(GetTickCount()-t>12000) break; } Sleep(2); } printf("ran 12s, %d messages\n",n);
  V->removed(view); ((v3_funknown*)*view)->unref(view); printf("closed cleanly\n"); return 0; }

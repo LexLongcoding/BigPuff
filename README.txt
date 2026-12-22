@@ -1,4 +1,4 @@
-BIG PUFF - FUZZSTORTION  v1.0.0
+BIG PUFF - FUZZSTORTION  v1.0.1
 
 INSTALL (Windows 64-bit)
   VST3:       copy the whole BigPuff.vst3 folder to  C:\Program Files\Common Files\VST3

@@ -11,7 +11,7 @@ protected:
     const char*getDescription() const override { return "Circuit-modeled fuzz with nine selectable vintage component sets."; }
     const char*getMaker() const override { return "Big Puff"; }
     const char*getLicense() const override { return "ISC"; }
-    uint32_t getVersion() const override { return d_version(1,0,0); }
+    uint32_t getVersion() const override { return d_version(1,0,1); }
     void initAudioPort(bool input,uint32_t i,AudioPort&port) override { port.groupId=kPortGroupStereo; Plugin::initAudioPort(input,i,port); }
     void initParameter(uint32_t i,Parameter&q) override {
         q.hints=kParameterIsAutomatable;

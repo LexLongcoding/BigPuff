@@ -181,19 +181,22 @@ struct PuffUI {
         const PuffVersion&p=kVersions[(int)std::lround(v[pVersion])]; pageFrame(std::string(p.name)+" "+p.year);
         struct E{const char*n;double x;bool c;}; const auto&o=kOp;
         auto col=[&](int x,int y,const char*t,const std::vector<E>&l){ text(x,y,t,YEL); y+=12; for(auto&q:l){ text(x,y,q.n,TEAL); text(x+32,y,val(q.x,q.c),WHITE); y+=11; } };
+        const bool schottky=p.diodeN<1.3;
+        auto dio=[&](int x,int y,const char*n){ text(x,y,n,TEAL); text(x+40,y,p.diode,RED); };
+        auto semis=[&](const char*t,const char*n){ text(302,208,t,YEL); text(302,220,p.transistor,WHITE); text(302,236,"DIODES",YEL); text(302,248,std::string(p.diode)+" "+n,WHITE); text(302,259,schottky?"SCHOTTKY":"SILICON",GREY); text(302,275,"POTS",YEL); };
         if(p.opamp){
             col(82,88,"IC1A BOOST",{{"C1",o.C1,1},{"R1",o.R1,0},{"R2",o.R2,0}}); col(192,88,"IC1B FILTER",{{"R3",o.R3,0},{"R4",o.R4,0},{"C2",o.C2,1},{"C3",o.C3,1},{"R5",o.R5,0},{"R6",o.R6,0},{"C4",o.C4,1},{"R8",o.R8,0}});
             col(302,88,"IC2 CLIP",{{"C6",o.C6,1},{"R9",o.R9,0},{"C7",o.C7,1},{"R10",o.R10,0}}); col(82,208,"TONE",{{"C9",o.C9,1},{"R12",o.R12,0},{"C8",o.C8,1},{"R11",o.R11,0},{"C10",o.C10,1}});
             col(192,208,"BYPASS/OUT",{{"C11",o.C11,1},{"R13",o.R13,0},{"R14",o.R14,0},{"R15",o.R15,0}});
-            text(302,208,"SILICON",YEL); text(302,220,p.transistor,WHITE); text(302,231,p.diode,WHITE); text(302,250,"POTS",YEL); text(302,262,"SUS 10K",WHITE); text(302,273,"TONE 10K",WHITE); text(302,284,"VOL 100K",WHITE);
-            ctext(240,300,p.trace,RED); ctext(240,318,"VALUES PER AIONFX.COM SCHEMATIC",GREY); ctext(240,329,"AND TAGBOARDEFFECTS LAYOUT",GREY); ctext(240,343,"CLICK TO GO BACK",WHITE); return; }
+            dio(302,144,"D2-7"); semis("OP-AMPS","X6"); text(302,287,"SUS/TONE 10K",WHITE); text(302,298,"VOLUME 100K",WHITE);
+            ctext(240,309,p.trace,RED); ctext(240,321,"VALUES PER AIONFX.COM SCHEMATIC",GREY); ctext(240,331,"AND TAGBOARDEFFECTS LAYOUT",GREY); ctext(240,343,"CLICK TO GO BACK",WHITE); return; }
         const std::vector<E> a={{"R2",p.R2,0},{"C1",p.C1,1},{"R14",p.R14,0},{"R9",p.R9,0},{"C10",p.C10,1},{"R13",p.R13,0},{"R22",p.R22,0},{"C4",p.C4,1},{"R23",p.R23,0}},
         b={{"C5",p.C5,1},{"R19",p.R19,0},{"R20",p.R20,0},{"R17",p.R17,0},{"C12",p.C12,1},{"C6",p.C6,1},{"R18",p.R18,0},{"R21",p.R21,0}},
         c={{"C13",p.C13,1},{"R12",p.R12,0},{"R16",p.R16,0},{"R15",p.R15,0},{"C11",p.C11,1},{"C7",p.C7,1},{"R11",p.R11,0},{"R10",p.R10,0}},
         d={{"C9",p.C9,1},{"R5",p.R5,0},{"R8",p.R8,0},{"C8",p.C8,1}}, e={{"C3",p.C3,1},{"R7",p.R7,0},{"R3",p.R3,0},{"R6",p.R6,0},{"R4",p.R4,0},{"C2",p.C2,1}};
         col(82,88,"Q4 BOOST",a); col(192,88,"Q3 CLIP",b); col(302,88,"Q2 CLIP",c); col(82,208,"TONE",d); col(192,208,"Q1 RECOVERY",e);
-        text(302,208,"SILICON",YEL); text(302,220,p.transistor,WHITE); text(302,231,p.diode,WHITE); text(302,250,"POTS",YEL); text(302,262,"100K LIN",WHITE);
-        ctext(240,300,p.trace,RED); ctext(240,318,"CIRCUIT TRACES BY KIT RAE",GREY); ctext(240,329,"BIGMUFFPAGE.COM",GREY); ctext(240,343,"CLICK TO GO BACK",WHITE);
+        dio(192,188,"D3/4"); dio(302,188,"D1/2"); semis("TRANSISTORS","X4"); text(302,287,"100K LIN X3",WHITE);
+        ctext(240,309,p.trace,RED); ctext(240,321,"CIRCUIT TRACES BY KIT RAE",GREY); ctext(240,331,"BIGMUFFPAGE.COM",GREY); ctext(240,343,"CLICK TO GO BACK",WHITE);
     }
     struct Preset{ std::string name; float s,t,o; int byp,ver; std::filesystem::path file; };
     std::vector<Preset> presets; std::string curName,edit; int scroll=0,askDel=-1;

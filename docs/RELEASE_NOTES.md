@@ -1,10 +1,11 @@
-**Big Puff 1.0.0** is the first release: ten circuit-modeled fuzz pedals behind the front of a fruit machine.
+**Big Puff 1.0.1** fixes the plugin window on scaled displays.
 
-### Highlights
-- Ten selectable pedals from 1970 to 2000, including Triangle, Ram's Head, the 1978 op-amp, Civil War, Green Russian and the NYC reissue.
-- Sustain, Tone and Volume reels, with a tone bypass switch on every pedal.
-- 11 factory presets, plus your own.
-- A standalone app for playing live without a DAW.
+### What's changed
+- **The panel now fills its window.** With Windows display scaling (125%, 150% and so on) it was drawn small in the top left corner.
+- **PARTS lists the diodes**, by position, type and count.
+- **The macOS download is now universal.** The 1.0.0 file ran on Intel only.
+
+Projects and presets from 1.0.0 load as before.
 
 ### Downloads
 | File | Contents |
