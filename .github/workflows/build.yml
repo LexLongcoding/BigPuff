@@ -1,0 +1,100 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: ubuntu-24.04 }
+          - { name: macOS, os: macos-latest }
+          - { name: Linux, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build for Windows
+        if: matrix.name == 'Windows'
+        run: |
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+          P=x86_64-w64-mingw32
+          make -j4 WINDOWS=true CC=$P-gcc-posix CXX=$P-g++-posix AR=$P-ar
+      - name: Build for macOS
+        if: matrix.name == 'macOS'
+        run: |
+          make -j4 MACOS_UNIVERSAL=true
+          codesign --force --deep -s - bin/BigPuff.vst3
+          codesign --force -s - bin/BigPuffStandalone
+      - name: Build for Linux
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
+          make -j4
+      - name: Engine stress test
+        if: matrix.name != 'Windows'
+        run: |
+          c++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -o /tmp/proc test/proc.cpp
+          /tmp/proc levels && /tmp/proc stress | tee /tmp/stress.txt
+          grep -q "nonfinite=0" /tmp/stress.txt
+      - name: Package
+        run: |
+          D="BigPuff-${{ matrix.name }}"; mkdir -p "$D/licenses"
+          cp -R bin/BigPuff.vst3 "$D/"; for f in bin/BigPuffStandalone bin/BigPuffStandalone.exe; do [ -f "$f" ] && cp "$f" "$D/"; done
+          cp README.txt docs/BigPuff-User-Manual.pdf "$D/"
+          cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
+          zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: "BigPuff-${{ matrix.name }}", path: "BigPuff-${{ matrix.name }}.zip" }
+
+  validate:
+    name: Validate ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+          - { name: Linux, os: ubuntu-24.04 }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "BigPuff-${{ matrix.name }}" }
+      - name: pluginval
+        timeout-minutes: 10
+        run: |
+          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_${{ matrix.name }}.zip"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y BigPuff-Windows.zip >/dev/null; else unzip -q "pluginval_${{ matrix.name }}.zip"; unzip -q "BigPuff-${{ matrix.name }}.zip"; fi
+          V="$PWD/BigPuff-${{ matrix.name }}/BigPuff.vst3"
+          case "$RUNNER_OS" in
+            Windows) ./pluginval.exe --strictness-level 8 --validate-in-process --validate "$(cygpath -w "$V")" ;;
+            macOS) pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+            Linux) sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libasound2t64 libcurl4 libfreetype6 libgl1-mesa-dri && xvfb-run -a ./pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+          esac
+
+  release:
+    name: Publish release
+    needs: [ build, validate ]
+    # Pushing main with a VERSION that has no release yet tags the commit and publishes it.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: |
+          TAG="v$(head -n1 VERSION | tr -d '[:space:]')"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published."; exit 0; fi
+          gh release create "$TAG" dist/*.zip docs/BigPuff-User-Manual.pdf --target "$GITHUB_SHA" --title "Big Puff $TAG" --notes-file docs/RELEASE_NOTES.md --latest

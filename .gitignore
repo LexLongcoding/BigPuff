@@ -1,0 +1,11 @@
+/bin/
+/build/
+/out/
+/dpf/build/
+/docs/manual.html
+/test/bench
+/test/proc
+/test/shots
+/test/op2
+*.d
+*.o

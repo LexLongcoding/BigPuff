@@ -1,0 +1,7 @@
+#include "../ui/PuffUI.h"
+struct H:PuffHost{ bool sa; void uiSet(int,float)override{} bool hasAudioPage()const override{return sa;} int audioRows()override{return 5;} std::string audioLabel(int i)override{const char*l[]={"INPUT DEVICE","INPUT CHANNEL","OUTPUT DEVICE","BUFFER","WINDOWS MODE"};return l[i];} std::string audioValue(int i)override{const char*l[]={"Microphone (Scarlett Solo USB)","1","Speakers (Scarlett Solo USB)","128 SAMPLES","SHARED"};return l[i];} std::string audioStatus()override{return "48000 HZ";} bool live()override{return !sa;} };
+static void ppm(PuffUI&u,const char*f){ static uint32_t o[960*720]; u.present(o); FILE*p=fopen(f,"wb"); fprintf(p,"P6 960 720 255\n"); for(uint32_t c:o){ fputc(c&255,p);fputc(c>>8&255,p);fputc(c>>16&255,p);} fclose(p); }
+static void clk(PuffUI&u,int x,int y){ u.motion(x,y);u.mouse(true,x,y);u.mouse(false,x,y); }
+int main(){ H h; h.sa=false; static PuffUI u(h); u.v[pInMeter]=.3; u.v[pOutMeter]=.6; u.v[0]=7.3; u.v[1]=4; u.render(1.1); ppm(u,"/tmp/s_main.ppm");
+ clk(u,30,280); u.render(2); ppm(u,"/tmp/s_parts.ppm"); clk(u,240,200); clk(u,440,40); for(char c:std::string("cherry bomb")) u.key(c); u.render(3); ppm(u,"/tmp/s_save.ppm"); printf("save key %d page %d\n",u.key(13),u.page);
+ clk(u,440,110); u.render(9); ppm(u,"/tmp/s_load.ppm"); u.page=PuffUI::MAIN; clk(u,30,120); u.v[pToneBypass]=1; u.v[pVersion]=4; h.sa=true; u.render(10.2); ppm(u,"/tmp/s_sa.ppm"); u.page=PuffUI::PARTS; u.render(10.5); ppm(u,"/tmp/s_op.ppm"); u.page=PuffUI::AUDIO; u.render(11); ppm(u,"/tmp/s_audio.ppm"); }
