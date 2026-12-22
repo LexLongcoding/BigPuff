@@ -102,6 +102,7 @@ jobs:
       - name: Build for macOS
         run: |
           make -j4 MACOS_UNIVERSAL=true
+          for f in bin/BigPuff.vst3/Contents/MacOS/BigPuff bin/BigPuffStandalone; do lipo -info "$f"; lipo "$f" -verify_arch x86_64 arm64; done
           codesign --force --deep -s - bin/BigPuff.vst3
           codesign --force -s - bin/BigPuffStandalone
       - name: Engine stress test
