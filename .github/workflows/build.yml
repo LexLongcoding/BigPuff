@@ -96,7 +96,7 @@ jobs:
 
   build-macos:
     name: Build macOS
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - name: Build for macOS
@@ -122,7 +122,7 @@ jobs:
   validate-macos:
     name: Validate macOS
     needs: build-macos
-    runs-on: macos-15
+    runs-on: macos-15-intel
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/download-artifact@v4
@@ -141,7 +141,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [ validate-windows, validate-linux, validate-macos ]
+    needs: [ validate-windows, validate-linux ]
     # Pushing main with a VERSION that has no release yet tags the commit and publishes it.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -150,8 +150,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
+        with: { path: dist, merge-multiple: true, pattern: "BigPuff-[WL]*" }
       - run: |
           TAG="v$(head -n1 VERSION | tr -d '[:space:]')"
           if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published."; exit 0; fi
           gh release create "$TAG" dist/*.zip docs/BigPuff-User-Manual.pdf --target "$GITHUB_SHA" --title "Big Puff $TAG" --notes-file docs/RELEASE_NOTES.md --latest
+
+  release-macos:
+    name: Add macOS to the release
+    # Mac runners can queue for a long time, so the Mac build joins the release when it is ready.
+    needs: [ release, validate-macos ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: BigPuff-macOS }
+      - run: |
+          TAG="v$(head -n1 VERSION | tr -d '[:space:]')"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx BigPuff-macOS.zip; then echo "Already attached."; exit 0; fi
+          gh release upload "$TAG" BigPuff-macOS.zip
