@@ -10,72 +10,129 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Windows, os: ubuntu-24.04 }
-          - { name: macOS, os: macos-latest }
-          - { name: Linux, os: ubuntu-22.04 }
+  build-windows:
+    name: Build Windows
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - name: Build for Windows
-        if: matrix.name == 'Windows'
         run: |
           sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
           P=x86_64-w64-mingw32
           make -j4 WINDOWS=true CC=$P-gcc-posix CXX=$P-g++-posix AR=$P-ar
-      - name: Build for macOS
-        if: matrix.name == 'macOS'
+      - name: Package
         run: |
-          make -j4 MACOS_UNIVERSAL=true
-          codesign --force --deep -s - bin/BigPuff.vst3
-          codesign --force -s - bin/BigPuffStandalone
+          D="BigPuff-Windows"; mkdir -p "$D/licenses"
+          cp -R bin/BigPuff.vst3 "$D/"; for f in bin/BigPuffStandalone bin/BigPuffStandalone.exe; do [ -f "$f" ] && cp "$f" "$D/"; done
+          cp README.txt docs/BigPuff-User-Manual.pdf "$D/"
+          cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
+          zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: "BigPuff-Windows", path: "BigPuff-Windows.zip" }
+
+  validate-windows:
+    name: Validate Windows
+    needs: build-windows
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "BigPuff-Windows" }
+      - name: pluginval
+        timeout-minutes: 10
+        run: |
+          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y BigPuff-Windows.zip >/dev/null; else unzip -q "pluginval_Windows.zip"; unzip -q "BigPuff-Windows.zip"; fi
+          V="$PWD/BigPuff-Windows/BigPuff.vst3"
+          case "$RUNNER_OS" in
+            Windows) ./pluginval.exe --strictness-level 8 --validate-in-process --validate "$(cygpath -w "$V")" ;;
+            macOS) pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+            Linux) sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libasound2t64 libcurl4 libfreetype6 libgl1-mesa-dri && xvfb-run -a ./pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+          esac
+
+  build-linux:
+    name: Build Linux
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
       - name: Build for Linux
-        if: matrix.name == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
           make -j4
       - name: Engine stress test
-        if: matrix.name != 'Windows'
         run: |
           c++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -o /tmp/proc test/proc.cpp
           /tmp/proc levels && /tmp/proc stress | tee /tmp/stress.txt
           grep -q "nonfinite=0" /tmp/stress.txt
       - name: Package
         run: |
-          D="BigPuff-${{ matrix.name }}"; mkdir -p "$D/licenses"
+          D="BigPuff-Linux"; mkdir -p "$D/licenses"
           cp -R bin/BigPuff.vst3 "$D/"; for f in bin/BigPuffStandalone bin/BigPuffStandalone.exe; do [ -f "$f" ] && cp "$f" "$D/"; done
           cp README.txt docs/BigPuff-User-Manual.pdf "$D/"
           cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
           zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
       - uses: actions/upload-artifact@v4
-        with: { name: "BigPuff-${{ matrix.name }}", path: "BigPuff-${{ matrix.name }}.zip" }
+        with: { name: "BigPuff-Linux", path: "BigPuff-Linux.zip" }
 
-  validate:
-    name: Validate ${{ matrix.name }}
-    needs: build
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Windows, os: windows-latest }
-          - { name: macOS, os: macos-latest }
-          - { name: Linux, os: ubuntu-24.04 }
+  validate-linux:
+    name: Validate Linux
+    needs: build-linux
+    runs-on: ubuntu-24.04
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: "BigPuff-${{ matrix.name }}" }
+        with: { name: "BigPuff-Linux" }
       - name: pluginval
         timeout-minutes: 10
         run: |
-          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_${{ matrix.name }}.zip"
-          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y BigPuff-Windows.zip >/dev/null; else unzip -q "pluginval_${{ matrix.name }}.zip"; unzip -q "BigPuff-${{ matrix.name }}.zip"; fi
-          V="$PWD/BigPuff-${{ matrix.name }}/BigPuff.vst3"
+          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Linux.zip"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y BigPuff-Windows.zip >/dev/null; else unzip -q "pluginval_Linux.zip"; unzip -q "BigPuff-Linux.zip"; fi
+          V="$PWD/BigPuff-Linux/BigPuff.vst3"
+          case "$RUNNER_OS" in
+            Windows) ./pluginval.exe --strictness-level 8 --validate-in-process --validate "$(cygpath -w "$V")" ;;
+            macOS) pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+            Linux) sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libasound2t64 libcurl4 libfreetype6 libgl1-mesa-dri && xvfb-run -a ./pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+          esac
+
+  build-macos:
+    name: Build macOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build for macOS
+        run: |
+          make -j4 MACOS_UNIVERSAL=true
+          codesign --force --deep -s - bin/BigPuff.vst3
+          codesign --force -s - bin/BigPuffStandalone
+      - name: Engine stress test
+        run: |
+          c++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -o /tmp/proc test/proc.cpp
+          /tmp/proc levels && /tmp/proc stress | tee /tmp/stress.txt
+          grep -q "nonfinite=0" /tmp/stress.txt
+      - name: Package
+        run: |
+          D="BigPuff-macOS"; mkdir -p "$D/licenses"
+          cp -R bin/BigPuff.vst3 "$D/"; for f in bin/BigPuffStandalone bin/BigPuffStandalone.exe; do [ -f "$f" ] && cp "$f" "$D/"; done
+          cp README.txt docs/BigPuff-User-Manual.pdf "$D/"
+          cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
+          zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: "BigPuff-macOS", path: "BigPuff-macOS.zip" }
+
+  validate-macos:
+    name: Validate macOS
+    needs: build-macos
+    runs-on: macos-15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "BigPuff-macOS" }
+      - name: pluginval
+        timeout-minutes: 10
+        run: |
+          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y BigPuff-Windows.zip >/dev/null; else unzip -q "pluginval_macOS.zip"; unzip -q "BigPuff-macOS.zip"; fi
+          V="$PWD/BigPuff-macOS/BigPuff.vst3"
           case "$RUNNER_OS" in
             Windows) ./pluginval.exe --strictness-level 8 --validate-in-process --validate "$(cygpath -w "$V")" ;;
             macOS) pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
@@ -84,7 +141,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [ build, validate ]
+    needs: [ validate-windows, validate-linux, validate-macos ]
     # Pushing main with a VERSION that has no release yet tags the commit and publishes it.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
