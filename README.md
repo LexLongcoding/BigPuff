@@ -49,6 +49,10 @@ Results go to `bin/`. To rebuild the manual, run `python3 docs/build_manual.py`.
 
 Builds and releases are made by GitHub Actions (`.github/workflows/build.yml`), which also runs [pluginval](https://github.com/Tracktion/pluginval) on Windows, macOS and Linux. To publish a new release, bump the number in `VERSION`, update `docs/RELEASE_NOTES.md` and push to `main`.
 
+## License
+
+The Big Puff source code is under the [MIT license](LICENSE). These parts keep their own terms: the libraries in `dpf/` and `third_party/`, and the font8x8 font.
+
 ## Credits
 
 Nine pedals use component values from Kit Rae's traces of original units at [bigmuffpage.com](https://www.bigmuffpage.com). The 1978 op-amp pedal uses the stock values in [Aion FX's](https://aionfx.com/project/corvus-distortion-sustainer/) schematic of that circuit, checked against mirosol's layout at tagboardeffects.blogspot.com.

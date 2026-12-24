@@ -25,7 +25,7 @@ jobs:
           D="BigPuff-Windows"; mkdir -p "$D/licenses"
           cp -R bin/BigPuff.vst3 "$D/"; for f in bin/BigPuffStandalone bin/BigPuffStandalone.exe; do [ -f "$f" ] && cp "$f" "$D/"; done
           cp README.txt docs/BigPuff-User-Manual.pdf "$D/"
-          cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
+          cp LICENSE "$D/LICENSE.txt"; cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
           zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
       - uses: actions/upload-artifact@v4
         with: { name: "BigPuff-Windows", path: "BigPuff-Windows.zip" }
@@ -69,7 +69,7 @@ jobs:
           D="BigPuff-Linux"; mkdir -p "$D/licenses"
           cp -R bin/BigPuff.vst3 "$D/"; for f in bin/BigPuffStandalone bin/BigPuffStandalone.exe; do [ -f "$f" ] && cp "$f" "$D/"; done
           cp README.txt docs/BigPuff-User-Manual.pdf "$D/"
-          cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
+          cp LICENSE "$D/LICENSE.txt"; cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
           zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
       - uses: actions/upload-artifact@v4
         with: { name: "BigPuff-Linux", path: "BigPuff-Linux.zip" }
@@ -115,7 +115,7 @@ jobs:
           D="BigPuff-macOS"; mkdir -p "$D/licenses"
           cp -R bin/BigPuff.vst3 "$D/"; for f in bin/BigPuffStandalone bin/BigPuffStandalone.exe; do [ -f "$f" ] && cp "$f" "$D/"; done
           cp README.txt docs/BigPuff-User-Manual.pdf "$D/"
-          cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
+          cp LICENSE "$D/LICENSE.txt"; cp dpf/LICENSE "$D/licenses/DPF.txt"; cp third_party/LICENSE "$D/licenses/miniaudio.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"
           zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
       - uses: actions/upload-artifact@v4
         with: { name: "BigPuff-macOS", path: "BigPuff-macOS.zip" }
